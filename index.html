@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Misteri Museum Malam</title>
+<style>
+:root{--malam:#101a30;--kuningan:#e8ae4c;--kertas:#f7edd6;--tinta:#2b2118;--merah:#c93c3c;--hijau:#2f8a5b}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--malam);color:var(--kertas);font-family:system-ui,sans-serif;min-height:100vh;display:flex;justify-content:center;padding:12px}
+main{width:100%;max-width:760px}
+h1,h2{font-family:Georgia,"Times New Roman",serif}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+header h2{font-size:1.1rem}
+#nyawa{font-size:1.3rem;white-space:nowrap}
+button{font:inherit;cursor:pointer;border:0;border-radius:8px}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.utama{background:var(--kuningan);color:var(--tinta);font-weight:700;padding:12px 22px}
+#panggung{--x:50%;--y:45%;position:relative;height:min(58vh,460px);min-height:340px;border:6px solid #6b4a24;border-radius:14px;overflow:hidden}
+#lantai{position:absolute;inset:68% 0 0;background:repeating-linear-gradient(90deg,#4a3322 0 58px,#3d2a1c 58px 60px)}
+#senter{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at var(--x) var(--y),transparent 0 90px,rgba(4,8,20,.58) 220px)}
+.benda{position:absolute;transform:translate(-50%,-50%);background:none;color:var(--kertas);text-align:center;width:31%;max-width:150px}
+.benda span{display:block;font-size:clamp(2.6rem,10vw,4rem);transition:transform .15s}
+.benda:hover span{transform:scale(1.15)}
+.benda small{display:inline-block;background:rgba(10,14,28,.85);padding:3px 8px;border-radius:6px;font-size:.8rem}
+.benda.sudah small{background:var(--hijau)}
+#narasi{background:var(--kertas);color:var(--tinta);border-radius:10px;padding:14px;margin-top:10px;min-height:92px;line-height:1.55}
+#bawah{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:10px;font-size:.9rem}
+#suara{background:none;color:var(--kertas);border:1px solid var(--kertas);padding:4px 10px}
+.lapis{position:fixed;inset:0;background:rgba(5,8,18,.88);display:none;align-items:center;justify-content:center;padding:16px;z-index:5;overflow:auto}
+.lapis.buka{display:flex}
+.kartu{background:var(--kertas);color:var(--tinta);border-radius:14px;padding:22px;width:100%;max-width:460px;text-align:center;line-height:1.5;margin:auto}
+.kartu h1,.kartu h2{margin-bottom:10px}
+.kartu p{margin-bottom:14px}
+.opsi{display:block;width:100%;text-align:left;margin-top:8px;padding:12px;background:#fff;color:var(--tinta);border:2px solid #c9b78e}
+.opsi.benar{background:var(--hijau);color:#fff}
+.opsi.salah{background:var(--merah);color:#fff}
+#kilat{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 120px 40px var(--merah);opacity:0;z-index:9}
+.kena #kilat{animation:kilat .6s}
+.kena main,.kena .kartu{animation:getar .5s}
+@keyframes kilat{20%{opacity:1}}
+@keyframes getar{20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}}
+@media(prefers-reduced-motion:reduce){.kena main,.kena .kartu{animation:none}}
+</style>
+</head>
+<body>
+<main>
+  <header><h2 id="namaRuang"></h2><div id="nyawa" aria-live="polite"></div></header>
+  <div id="panggung"><div id="lantai"></div><div id="benda"></div><div id="senter"></div></div>
+  <div id="narasi" aria-live="polite"></div>
+  <div id="bawah"><div id="tas"></div><button id="suara">🔊 Suara</button></div>
+</main>
+<div id="kilat"></div>
+<div class="lapis" id="lapis"><div class="kartu" id="kartu" role="dialog" aria-modal="true"></div></div>
+
+<script>
+/* =====================================================================
+   ✏️ DAFTAR SOAL KUIS — GANTI DI SINI
+   Urutan soal = urutan ruangan (soal 1 untuk ruangan 1, dst).
+   tanya    : pertanyaan
+   pilihan  : daftar jawaban (posisinya diacak otomatis saat bermain)
+   benar    : nomor jawaban benar, DIHITUNG DARI 0 (pertama=0, kedua=1, ...)
+   petunjuk : bocoran yang ditemukan pemain saat menjelajah ruangan itu.
+              Ganti juga petunjuk kalau soalnya diganti!
+   Jaga tanda kutip dan koma. Jumlah soal harus tetap 4 (sama dengan
+   jumlah ruangan di bawah).
+   ===================================================================== */
+const SOAL = [
+  { tanya: "Candi Borobudur berada di provinsi mana?",
+    pilihan: ["DI Yogyakarta", "Jawa Tengah", "Jawa Timur", "Bali"], benar: 1,
+    petunjuk: "Borobudur berdiri di Magelang, Jawa Tengah." },
+  { tanya: "Planet manakah yang paling dekat dengan Matahari?",
+    pilihan: ["Venus", "Mars", "Merkurius", "Bumi"], benar: 2,
+    petunjuk: "Merkurius mengelilingi Matahari paling dekat." },
+  { tanya: "Alat musik angklung terbuat dari apa?",
+    pilihan: ["Bambu", "Besi", "Kulit sapi", "Batu"], benar: 0,
+    petunjuk: "Angklung dibuat dari tabung-tabung bambu." },
+  { tanya: "Pada tanggal berapa Indonesia memproklamasikan kemerdekaan?",
+    pilihan: ["28 Oktober 1928", "1 Juni 1945", "10 November 1945", "17 Agustus 1945"], benar: 3,
+    petunjuk: "Proklamasi dibacakan pada 17 Agustus 1945." }
+];
+
+/* RUANGAN: tiap benda = [ikon, nama, cerita]. Benda ke-1 menyimpan petunjuk,
+   benda ke-3 memberi barang. "penjaga" = tantangan kuis. */
+const RUANG = [
+ {nama:"Lobi Museum", warna:"#27476e",
+  intro:"Pintu depan terkunci di belakangmu. Periksa seisi lobi dengan sentermu.",
+  benda:[["🖼️","Lukisan candi","Di balik bingkai ada catatan kecil."],
+         ["🪴","Pot tanaman","Hanya tanah basah dan jejak sepatu kecil. Seseorang baru saja lewat..."],
+         ["🗄️","Laci resepsionis","Di dalam laci ada kartu akses galeri."]],
+  barang:"🪪 Kartu akses", penjaga:["🚪","Pintu galeri"]},
+ {nama:"Galeri Antariksa", warna:"#33295c",
+  intro:"Planet-planet tiruan berputar pelan di atas kepalamu.",
+  benda:[["🪐","Model planet","Label di bawahnya masih terbaca."],
+         ["🔭","Teleskop","Lensanya mengarah ke ruang musik. Ada bayangan bergerak di sana."],
+         ["🧑‍🚀","Baju astronaut","Di sakunya terselip baterai senter cadangan."]],
+  barang:"🔋 Baterai", penjaga:["🤖","Robot penjaga"]},
+ {nama:"Ruang Musik", warna:"#5a2f3c",
+  intro:"Terdengar nada lirih, padahal tidak ada siapa pun.",
+  benda:[["🎋","Angklung tua","Kartu keterangannya berdebu, tapi masih jelas."],
+         ["🥁","Gendang","Dum! Suaranya membangunkan seekor kucing yang langsung kabur."],
+         ["🎼","Buku lagu","Sebuah kunci emas jatuh dari sela halaman!"]],
+  barang:"🗝️ Kunci emas", penjaga:["💂","Penjaga tua"]},
+ {nama:"Ruang Harta", warna:"#1f4f4a",
+  intro:"Peti harta museum ada di sini. Selesaikan teka-teki terakhir.",
+  benda:[["📜","Gulungan naskah","Tulisan lama itu mencatat sebuah tanggal."],
+         ["🏺","Guci kuno","Kosong, tetapi ada ukiran: \"Yang sabar akan menemukan\"."],
+         ["🕯️","Tempat lilin","Kamu menyalakan lilin. Lubang kunci peti kini terlihat."]],
+  barang:"🔥 Lilin", penjaga:["🧰","Peti harta"]}
+];
+
+const $ = id => document.getElementById(id);
+const POSISI = [[18,27],[50,52],[82,27],[50,82]];
+let ruang, nyawa, tas, dilihat, bisu = false, audio;
+
+// ---------- Efek suara (Web Audio API) ----------
+function nada(frek, mulai=0, lama=.12, jenis="sine"){
+  if(bisu) return;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if(!AC) return;
+  audio = audio || new AC();
+  audio.resume();
+  const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + mulai;
+  o.type = jenis; o.frequency.value = frek;
+  g.gain.setValueAtTime(.15,t); g.gain.exponentialRampToValueAtTime(.001,t+lama);
+  o.connect(g).connect(audio.destination); o.start(t); o.stop(t+lama);
+}
+const bunyiKlik  = () => nada(520,0,.08,"triangle");
+const bunyiBenar = () => [523,659,784,1047].forEach((f,i)=>nada(f,i*.1,.2));
+const bunyiSalah = () => [200,140].forEach((f,i)=>nada(f,i*.18,.3,"sawtooth"));
+
+// ---------- Tampilan ----------
+function hud(){
+  $("nyawa").textContent = "❤️".repeat(nyawa) + "🖤".repeat(3-nyawa);
+  $("nyawa").setAttribute("aria-label", nyawa + " nyawa");
+  $("tas").textContent = "🎒 " + (tas.join(", ") || "Tas masih kosong");
+}
+function popup(html){
+  $("kartu").innerHTML = html;
+  $("lapis").classList.add("buka");
+  document.querySelector("main").inert = true;
+  const b = $("kartu").querySelector("button"); if(b) b.focus();
+}
+function tutup(){
+  $("lapis").classList.remove("buka");
+  document.querySelector("main").inert = false;
+}
+function layar(judul, isi, tombol, aksi){
+  popup(`<h1>${judul}</h1><p>${isi}</p><button class="utama">${tombol}</button>`);
+  $("kartu").querySelector("button").onclick = () => { bunyiKlik(); aksi(); };
+}
+
+function masukRuang(){
+  const r = RUANG[ruang];
+  dilihat = new Set();
+  $("namaRuang").textContent = `${r.nama} (${ruang+1}/${RUANG.length})`;
+  $("panggung").style.background = r.warna;
+  $("narasi").textContent = r.intro;
+  $("benda").innerHTML = "";
+  [...r.benda, r.penjaga].forEach((d,i)=>{
+    const b = document.createElement("button");
+    b.className = "benda";
+    b.style.left = POSISI[i][0]+"%"; b.style.top = POSISI[i][1]+"%";
+    b.innerHTML = `<span>${d[0]}</span><small>${d[1]}</small>`;
+    b.onclick = () => i < 3 ? periksa(i,b) : tantang();
+    $("benda").appendChild(b);
+  });
+  hud();
+}
+
+// ---------- Eksplorasi ----------
+function periksa(i, tombol){
+  bunyiKlik();
+  const r = RUANG[ruang], baru = !dilihat.has(i);
+  dilihat.add(i); tombol.classList.add("sudah");
+  let teks = r.benda[i][2];
+  if(i===0) teks += ` 💡 Petunjuk: ${SOAL[ruang].petunjuk}`;
+  if(i===2 && baru){ tas.push(r.barang); teks += ` (${r.barang} masuk ke tas.)`; }
+  if(baru && dilihat.size===3) teks += ` Sekarang kamu siap menghadapi ${r.penjaga[1].toLowerCase()}.`;
+  $("narasi").textContent = teks;
+  hud();
+}
+
+// ---------- Kuis ----------
+function tantang(){
+  bunyiKlik();
+  if(dilihat.size < 3){
+    $("narasi").textContent = `Belum bisa. Periksa ${3-dilihat.size} benda lagi di ruangan ini dulu.`;
+    return;
+  }
+  const s = SOAL[ruang];
+  popup(`<h2>${RUANG[ruang].penjaga[0]} Tantangan</h2><p>${s.tanya}</p><div id="opsi"></div><p id="hasil" aria-live="assertive"></p>`);
+  const acak = s.pilihan.map((teks,i)=>({teks,i})).sort(()=>Math.random()-.5);
+  acak.forEach(o=>{
+    const b = document.createElement("button");
+    b.className = "opsi"; b.textContent = o.teks;
+    b.onclick = () => jawab(o.i === s.benar, b);
+    $("opsi").appendChild(b);
+  });
+  $("opsi").firstChild.focus();
+}
+
+function jawab(betul, tombol){
+  const semua = [...$("opsi").children];
+  if(betul){
+    bunyiBenar();
+    tombol.classList.add("benar");
+    semua.forEach(b => b.disabled = true);
+    $("hasil").textContent = "Benar! Jalan terbuka.";
+    setTimeout(lanjut, 1200);
+    return;
+  }
+  bunyiSalah();
+  nyawa--; hud();
+  tombol.classList.add("salah"); tombol.disabled = true;
+  document.body.classList.remove("kena");
+  void document.body.offsetWidth; // ulangi animasi
+  document.body.classList.add("kena");
+  $("hasil").textContent = `Salah! Sisa nyawa: ${"❤️".repeat(nyawa) || "habis"}`;
+  if(nyawa === 0){
+    semua.forEach(b => b.disabled = true);
+    setTimeout(()=>layar("💀 Game Over","Nyawamu habis. Museum menahanmu sampai pagi.","Main Lagi",mulai), 1200);
+  }
+}
+
+// Jalan sejenak antar ruangan agar ritme kuis tidak terlalu rapat
+function lanjut(){
+  ruang++;
+  if(ruang === RUANG.length){
+    layar("🏆 Kamu Menang!",`Peti terbuka! Isinya medali Penjelajah Museum. Sisa nyawa: ${"❤️".repeat(nyawa)}`,"Main Lagi",mulai);
+    return;
+  }
+  popup(`<h2>👣 Menyusuri lorong...</h2><p>Langkahmu bergema menuju ${RUANG[ruang].nama}.</p>`);
+  [0,1,2,3].forEach(i=>nada(110,i*.6,.1,"triangle"));
+  setTimeout(()=>{ masukRuang(); tutup(); }, 2600);
+}
+
+function mulai(){
+  ruang = 0; nyawa = 3; tas = [];
+  document.body.classList.remove("kena");
+  masukRuang(); tutup();
+}
+
+// Senter mengikuti kursor / sentuhan
+["pointermove","pointerdown"].forEach(ev => $("panggung").addEventListener(ev, e=>{
+  const k = $("panggung").getBoundingClientRect();
+  $("panggung").style.setProperty("--x", e.clientX-k.left+"px");
+  $("panggung").style.setProperty("--y", e.clientY-k.top+"px");
+}));
+$("suara").onclick = () => { bisu = !bisu; $("suara").textContent = bisu ? "🔇 Bisu" : "🔊 Suara"; };
+
+mulai();
+layar("🔦 Misteri Museum Malam","Kamu terkunci di museum! Klik benda-benda untuk mencari petunjuk, lalu jawab tantangan untuk membuka jalan. Kamu punya 3 nyawa ❤️❤️❤️","Mulai Menjelajah",tutup);
+</script>
+</body>
+</html>
